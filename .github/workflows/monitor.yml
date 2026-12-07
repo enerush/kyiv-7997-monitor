@@ -4,7 +4,7 @@ name: Kyiv 7997 Monitor
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */2 * * *"
+    - cron: "0 6,12,18 * * *"
 
 permissions:
   contents: read
