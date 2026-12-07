@@ -1,10 +1,9 @@
-
 name: Kyiv 7997 Monitor
 
 on:
+  workflow_dispatch:
   schedule:
     - cron: "17 */2 * * *"
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,11 +11,18 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check repository files
+        run: |
+          pwd
+          ls -la
+          find . -name "requirements.txt"
+          find . -name "monitor.py"
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -25,10 +31,11 @@ jobs:
 
       - name: Install dependencies
         run: |
+          python -m pip install --upgrade pip
           pip install -r requirements.txt
           playwright install --with-deps chromium
 
-      - name: Check number
+      - name: Run number monitor
         run: python monitor.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
