@@ -22,6 +22,7 @@ def telegram(message):
     }).encode()
 
     req = urllib.request.Request(api, data=data)
+
     with urllib.request.urlopen(req, timeout=20) as response:
         result = json.loads(response.read())
 
@@ -32,7 +33,6 @@ def telegram(message):
 def choose_region(select):
     options = select.locator("option").all_text_contents()
 
-    # Шукаємо саме місто Київ, не Київську область
     city = next(
         (x.strip() for x in options
          if re.search(r"м\.\s*Київ", x, re.I)),
@@ -61,8 +61,12 @@ def main():
         page = browser.new_page(locale="uk-UA")
 
         try:
-            page.goto(URL, wait_until="domcontentloaded",
-                      timeout=60000)
+            page.goto(
+                URL,
+                wait_until="domcontentloaded",
+                timeout=60000
+            )
+
             page.wait_for_timeout(3000)
 
             selects = page.locator("select")
@@ -72,12 +76,13 @@ def main():
                     "Не знайшов два списки вибору області та ТСЦ"
                 )
 
-            # 1. Місто Київ
+            # 1. Вибираємо місто Київ
             choose_region(selects.nth(0))
             page.wait_for_timeout(2000)
 
-            # 2. Усі ТСЦ міста
+            # 2. Вибираємо всі ТСЦ міста
             center_select = selects.nth(1)
+
             center_options = center_select.locator(
                 "option"
             ).all_text_contents()
@@ -96,11 +101,13 @@ def main():
 
             center_select.select_option(label=all_centers)
 
-            # 3. Тип транспорту
-            vehicle = page.get_by_text(
-                "Легкові й вантажні", exact=True
+            # 3. Вибираємо тип транспорту
+            vehicle = page.locator(
+                'input[name="vehicleType"]'
+                '[value="light_car_and_truck"]'
             )
-            vehicle.click()
+
+            vehicle.check(timeout=30000)
 
             # 4. Заповнюємо чотири цифри
             inputs = page.locator("input:visible")
@@ -108,6 +115,7 @@ def main():
 
             for i in range(inputs.count()):
                 item = inputs.nth(i)
+
                 maxlength = item.get_attribute("maxlength")
                 placeholder = item.get_attribute("placeholder")
 
@@ -127,8 +135,8 @@ def main():
             search_button = page.get_by_text(
                 "Шукати", exact=True
             )
-            search_button.click()
 
+            search_button.click()
             page.wait_for_timeout(6000)
 
             # 6. Аналізуємо результат
@@ -168,6 +176,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+
     except Exception as error:
         try:
             telegram(
@@ -176,4 +185,5 @@ if __name__ == "__main__":
             )
         except Exception:
             pass
+
         raise
