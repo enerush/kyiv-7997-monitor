@@ -18,6 +18,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check repository files
+        run: |
+          pwd
+          ls -la
+          find . -name "requirements.txt"
+          find . -name "monitor.py"
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -26,7 +33,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install playwright
           playwright install --with-deps chromium
 
       - name: Run number monitor
