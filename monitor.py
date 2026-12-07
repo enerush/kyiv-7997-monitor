@@ -16,6 +16,7 @@ CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
 def telegram(message):
     api = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+
     data = urllib.parse.urlencode({
         "chat_id": CHAT_ID,
         "text": message
@@ -48,8 +49,8 @@ def choose_region(select):
 
     if not city:
         raise RuntimeError(
-            "Не знайшов пункт міста Київ. "
-            "Доступні області: " + str(options)
+            "Не знайшов місто Київ. Доступні варіанти: "
+            + str(options)
         )
 
     select.select_option(label=city)
@@ -73,14 +74,14 @@ def main():
 
             if selects.count() < 2:
                 raise RuntimeError(
-                    "Не знайшов два списки вибору області та ТСЦ"
+                    "Не знайшов списки вибору області та ТСЦ"
                 )
 
-            # 1. Вибираємо місто Київ
+            # 1. Вибираємо Київ
             choose_region(selects.nth(0))
             page.wait_for_timeout(2000)
 
-            # 2. Вибираємо всі ТСЦ міста
+            # 2. Вибираємо всі ТСЦ
             center_select = selects.nth(1)
 
             center_options = center_select.locator(
@@ -95,13 +96,13 @@ def main():
 
             if not all_centers:
                 raise RuntimeError(
-                    "Не знайшов варіант усіх ТСЦ: "
+                    "Не знайшов вибір усіх ТСЦ: "
                     + str(center_options)
                 )
 
             center_select.select_option(label=all_centers)
 
-            # 3. Вибираємо тип транспорту
+            # 3. Тип транспорту
             vehicle = page.locator(
                 'input[name="vehicleType"]'
                 '[value="light_car_and_truck"]'
@@ -109,7 +110,7 @@ def main():
 
             vehicle.check(timeout=30000)
 
-            # 4. Заповнюємо чотири цифри
+            # 4. Вводимо цифри 7997
             inputs = page.locator("input:visible")
             digit_indices = []
 
@@ -124,22 +125,21 @@ def main():
 
             if len(digit_indices) != 4:
                 raise RuntimeError(
-                    "Не знайшов чотири поля цифр. "
-                    "Потрібно перевірити структуру сайту."
+                    "Не знайшов чотири поля для цифр. "
+                    "Знайдено: " + str(len(digit_indices))
                 )
 
             for index, digit in zip(digit_indices, NUMBER):
                 inputs.nth(index).fill(digit)
 
-            # 5. Запускаємо пошук
-            search_button = page.get_by_text(
+            # 5. Натискаємо пошук
+            page.get_by_text(
                 "Шукати", exact=True
-            )
+            ).click(timeout=30000)
 
-            search_button.click()
             page.wait_for_timeout(6000)
 
-            # 6. Аналізуємо результат
+            # 6. Отримуємо результати
             body = page.locator("body").inner_text()
 
             pattern = re.compile(
@@ -150,24 +150,28 @@ def main():
 
             found = sorted(set(pattern.findall(body)))
 
+            # 7. Надсилаємо кількість у Telegram
+            count = len(found)
+
+            message = (
+                "🚗 ПЕРЕВІРКА НОМЕРІВ 7997\n\n"
+                "📍 Місто: Київ\n"
+                "🚘 Тип: легкові / вантажні\n\n"
+                f"🔢 Доступних номерів: {count}\n"
+            )
+
             if found:
-                message = (
-                    "🚗 ЗНАЙДЕНО НОМЕР 7997!\n\n"
-                    "Місто: Київ\n"
-                    "Тип: легкові / вантажні\n"
-                    "Знайдені комбінації:\n"
-                    + "\n".join(found)
-                    + "\n\nПеревір наявність і бронюй на сайті МВС:\n"
-                    + URL
-                )
-
-                telegram(message)
-                print(message)
-
+                message += "\nЗнайдені комбінації:\n"
+                message += "\n".join(found)
             else:
-                print("Комбінацію 7997 не знайдено.")
-                print("Текст результату:")
-                print(body[-3000:])
+                message += "\nНаразі доступних номерів немає."
+
+            message += (
+                "\n\nСайт МВС:\n" + URL
+            )
+
+            telegram(message)
+            print(message)
 
         finally:
             browser.close()
@@ -180,7 +184,7 @@ if __name__ == "__main__":
     except Exception as error:
         try:
             telegram(
-                "⚠️ Помилка моніторингу номера 7997:\n"
+                "⚠️ ПОМИЛКА МОНІТОРИНГУ 7997:\n"
                 + str(error)[:2500]
             )
         except Exception:
