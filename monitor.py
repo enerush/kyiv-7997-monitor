@@ -2,7 +2,6 @@
 import os
 import re
 import json
-import time
 import urllib.request
 import urllib.parse
 
@@ -61,7 +60,6 @@ def main():
         page = browser.new_page(locale="uk-UA")
 
         try:
-            # Відкриваємо сайт
             page.goto(
                 URL,
                 wait_until="domcontentloaded",
@@ -125,7 +123,6 @@ def main():
                 "Шукати", exact=True
             ).click(timeout=30000)
 
-            # Чекаємо відповідь сайту та оновлення сторінки
             page.wait_for_timeout(10000)
 
             # Читаємо результат
@@ -144,13 +141,19 @@ def main():
             ))
 
             if found:
-    message = (
-        "🚘 ПЕРЕВІРКА НОМЕРІВ\n\n"
-        f"✅ Знайдено {len(found)} номерів:\n\n"
-        + "\n".join(found)
-    )
-else:
-    message = "🚘 ПЕРЕВІРКА НОМЕРІВ\n\nℹ️ Номерів немає"
+                message = (
+                    "🚘 ПЕРЕВІРКА НОМЕРІВ\n\n"
+                    f"✅ Знайдено {len(found)} номерів:\n\n"
+                    + "\n".join(found)
+                )
+            else:
+                message = (
+                    "🚘 ПЕРЕВІРКА НОМЕРІВ\n\n"
+                    "ℹ️ Номерів немає"
+                )
+
+            print("Результат:", message)
+            telegram(message)
 
         finally:
             browser.close()
@@ -165,7 +168,8 @@ if __name__ == "__main__":
 
         try:
             telegram(
-                f"⚠️ Помилка перевірки {NUMBER}\n{str(error)[:2500]}"
+                f"⚠️ ПОМИЛКА ПЕРЕВІРКИ {NUMBER}\n"
+                f"{str(error)[:2500]}"
             )
         except Exception:
             pass
