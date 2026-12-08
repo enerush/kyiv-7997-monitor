@@ -150,13 +150,11 @@ def main():
 
             found = sorted(set(pattern.findall(body)))
 
-            # 7. Надсилаємо кількість у Telegram
+            # 7. Формуємо повідомлення
             count = len(found)
 
             message = (
                 "🚗 ПЕРЕВІРКА НОМЕРІВ 7997\n\n"
-                "📍 Місто: Київ\n"
-                "🚘 Тип: легкові / вантажні\n\n"
                 f"🔢 Доступних номерів: {count}\n"
             )
 
@@ -170,7 +168,9 @@ def main():
                 "\n\nСайт МВС:\n" + URL
             )
 
+            # 8. Надсилаємо Telegram
             telegram(message)
+
             print(message)
 
         finally:
