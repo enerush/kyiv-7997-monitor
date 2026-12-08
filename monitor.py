@@ -1,4 +1,3 @@
-
 import json
 import os
 import re
@@ -64,7 +63,9 @@ def telegram(message):
         result = json.loads(response.read().decode("utf-8"))
 
     if not result.get("ok"):
-        raise MonitorError("Telegram не підтвердив відправлення повідомлення")
+        raise MonitorError(
+            "Telegram не підтвердив відправлення повідомлення"
+        )
 
 
 def norm(value):
@@ -105,7 +106,7 @@ def selected_label(select):
 
     if selected.count() != 1:
         raise MonitorError(
-            "Не вдалося однозначно прочитати вибраний пункт списку"
+            "Не вдалося прочитати вибраний пункт списку"
         )
 
     return selected.first.inner_text().strip()
@@ -153,8 +154,7 @@ def configure_filters(page):
 
     if vehicle.count() != 1:
         raise MonitorError(
-            "Не знайдено однозначний перемикач "
-            "«Легкові й вантажні»"
+            "Не знайдено перемикач «Легкові й вантажні»"
         )
 
     vehicle.check(timeout=15000)
@@ -170,7 +170,111 @@ def configure_filters(page):
     if norm(selected_label(center_select)) != norm(center):
         raise MonitorError("Вибір «Усі ТСЦ» не зберігся")
 
+    print("FILTER_REGION:", region)
+    print("FILTER_CENTER:", center)
+    print("FILTER_VEHICLE:", VEHICLE_VALUE)
+
     return region, center
+
+
+def validate_filter_summary(page, body):
+    """
+    Перевіряє вибрані значення безпосередньо у формі.
+    Текстовий підсумок сайту використовується як додаткова перевірка,
+    але його відсутність сама по собі не блокує пошук.
+    """
+
+    selects = page.locator("select:visible")
+
+    if selects.count() < 2:
+        raise MonitorError(
+            "Після пошуку не знайдено обидва фільтри"
+        )
+
+    region = norm(selected_label(selects.nth(0)))
+    center = norm(selected_label(selects.nth(1)))
+
+    if "київ" not in region:
+        raise MonitorError(
+            f"Фільтр регіону неправильний: {region}"
+        )
+
+    if "усі тсц" not in center:
+        raise MonitorError(
+            f"Фільтр сервісного центру неправильний: {center}"
+        )
+
+    vehicle = page.locator(
+        f'input[name="vehicleType"][value="{VEHICLE_VALUE}"]'
+    )
+
+    if vehicle.count() != 1 or not vehicle.is_checked():
+        raise MonitorError(
+            "Фільтр «Легкові й вантажні» не підтверджено"
+        )
+
+    text = norm(body)
+
+    required_labels = (
+        "область:",
+        "сервісний центр мвс:",
+        "тип транспорту:",
+    )
+
+    if not all(label in text for label in required_labels):
+        print(
+            "SUMMARY_NOT_RENDERED: "
+            "текстовий підсумок відсутній; "
+            "значення перевірені за формою."
+        )
+        print("SELECTED_REGION:", region)
+        print("SELECTED_CENTER:", center)
+        print("SELECTED_VEHICLE:", VEHICLE_VALUE)
+        return
+
+    summary_region = re.search(
+        r"область:\s*(.*?)(?=сервісний центр мвс:)",
+        text,
+    )
+
+    summary_center = re.search(
+        r"сервісний центр мвс:\s*(.*?)(?=тип транспорту:)",
+        text,
+    )
+
+    summary_vehicle = re.search(
+        r"тип транспорту:\s*(.*?)(?=(?:пошук|результат|доступні|номерн|$))",
+        text,
+    )
+
+    if (
+        not summary_region
+        or "київ" not in summary_region.group(1)
+        or "немає даних" in summary_region.group(1)
+    ):
+        raise MonitorError(
+            "Підсумок сайту не підтверджує Київ"
+        )
+
+    if (
+        not summary_center
+        or "усі тсц" not in summary_center.group(1)
+    ):
+        raise MonitorError(
+            "Підсумок сайту не підтверджує «Усі ТСЦ»"
+        )
+
+    if (
+        not summary_vehicle
+        or "легков" not in summary_vehicle.group(1)
+        or "вантаж" not in summary_vehicle.group(1)
+        or "усі типи" in summary_vehicle.group(1)
+    ):
+        raise MonitorError(
+            "Підсумок сайту не підтверджує потрібний тип транспорту"
+        )
+
+    print("FILTER_SUMMARY_CONFIRMED")
 
 
 def fill_digits(page):
@@ -217,71 +321,6 @@ def fill_digits(page):
     if actual != NUMBER:
         raise MonitorError(
             f"У полях введено {actual!r}, очікувалося {NUMBER!r}"
-        )
-
-
-def validate_filter_summary(body):
-    text = norm(body)
-
-    required_labels = (
-        "область:",
-        "сервісний центр мвс:",
-        "тип транспорту:",
-    )
-
-    if not all(label in text for label in required_labels):
-        raise MonitorError(
-            "Сайт не показав повний підсумок застосованих фільтрів"
-        )
-
-    region = re.search(
-        r"область:\s*(.*?)(?=сервісний центр мвс:)",
-        text,
-    )
-
-    center = re.search(
-        r"сервісний центр мвс:\s*(.*?)(?=тип транспорту:)",
-        text,
-    )
-
-    vehicle = re.search(
-        r"тип транспорту:\s*(.*?)(?=(?:пошук|результат|доступні|номерн|$))",
-        text,
-    )
-
-    if (
-        not region
-        or "київ" not in region.group(1)
-        or "немає даних" in region.group(1)
-    ):
-        raise MonitorError(
-            "У підсумку сайту не підтверджено область Київ"
-        )
-
-    if not center or "усі тсц" not in center.group(1):
-        raise MonitorError(
-            "У підсумку сайту не підтверджено «Усі ТСЦ»"
-        )
-
-    if not vehicle:
-        raise MonitorError(
-            "Не вдалося прочитати тип транспорту в підсумку сайту"
-        )
-
-    vehicle_text = vehicle.group(1)
-
-    if not (
-        "легков" in vehicle_text
-        and "вантаж" in vehicle_text
-    ):
-        raise MonitorError(
-            "Сайт не підтвердив тип «Легкові й вантажні». "
-            f"Показано: {vehicle_text[:200]!r}"
-        )
-
-    if "усі типи" in vehicle_text:
-        raise MonitorError(
-            "Сайт застосував «Усі типи» замість потрібного фільтра"
         )
 
 
@@ -392,6 +431,7 @@ def collect_results(page, initial_body):
         return tuple(sorted(plates))
 
     if empty_proof:
+        print("EXPLICIT_EMPTY_RESULT:", empty_proof)
         return tuple()
 
     raise MonitorError(
@@ -412,31 +452,58 @@ def run_one_check(playwright, attempt):
     page.set_default_timeout(15000)
 
     network_errors = []
+    search_responses = []
 
     def inspect_response(response):
         try:
             request = response.request
+            parsed_url = urllib.parse.urlparse(response.url)
 
-            if request.resource_type in ("xhr", "fetch"):
-                same_origin = (
-                    urllib.parse.urlparse(response.url).netloc
-                    == urllib.parse.urlparse(URL).netloc
-                )
+            if request.resource_type not in ("xhr", "fetch"):
+                return
 
-                info = {
-                    "status": response.status,
-                    "method": request.method,
-                    "url": response.url[:300],
-                    "type": response.headers.get("content-type", ""),
-                }
+            path = parsed_url.path
+
+            info = {
+                "status": response.status,
+                "method": request.method,
+                "url": response.url[:500],
+                "type": response.headers.get("content-type", ""),
+                "post_data": (
+                    request.post_data[:3000]
+                    if request.post_data else None
+                ),
+            }
+
+            print(
+                "XHR_FETCH:",
+                json.dumps(info, ensure_ascii=False),
+            )
+
+            # Помилки Next.js RSC не вважаємо помилками API.
+            # Перевіряємо саме запити до /api/.
+            if path.startswith("/api/") and response.status >= 400:
+                network_errors.append(info)
+
+            if path == "/api/plates/search":
+                search_responses.append(info)
 
                 print(
-                    "XHR_FETCH",
+                    "PLATE_SEARCH_RESPONSE:",
                     json.dumps(info, ensure_ascii=False),
                 )
 
-                if same_origin and response.status >= 400:
-                    network_errors.append(info)
+                try:
+                    response_body = response.text()
+                    print(
+                        "PLATE_SEARCH_BODY:",
+                        response_body[:5000],
+                    )
+                except Exception as error:
+                    print(
+                        "PLATE_SEARCH_BODY_UNAVAILABLE:",
+                        str(error),
+                    )
 
         except Exception as error:
             print("XHR_INSPECTION_ERROR:", str(error))
@@ -501,16 +568,31 @@ def run_one_check(playwright, attempt):
                 "Сайт повернув порожню сторінку після пошуку"
             )
 
-        validate_filter_summary(body)
+        validate_filter_summary(page, body)
+
+        if not search_responses:
+            raise MonitorError(
+                "Не зафіксовано відповідь API пошуку номерів. "
+                "Не можна підтвердити, що пошук відбувся."
+            )
 
         if network_errors:
             raise MonitorError(
-                "Помилка мережевого запиту сайту МВС: "
+                "Помилка API сайту МВС: "
                 + json.dumps(
                     network_errors[:3],
                     ensure_ascii=False,
                 )
             )
+
+        print(
+            "SEARCH_API_RESPONSES:",
+            json.dumps(search_responses, ensure_ascii=False),
+        )
+
+        print("RESULT_PAGE_TEXT_START")
+        print(body[:12000])
+        print("RESULT_PAGE_TEXT_END")
 
         result = collect_results(page, body)
 
@@ -561,7 +643,7 @@ def verified_search():
 
     result, votes = counts.most_common(1)[0]
 
-    # Нуль дозволяємо тільки за трьох успішних підтверджень.
+    # Відсутність номерів — тільки після трьох успішних перевірок.
     if result == tuple():
         if len(results) != CHECKS or votes != CHECKS:
             raise MonitorError(
@@ -573,7 +655,7 @@ def verified_search():
 
         return []
 
-    # Позитивний результат — тільки за збігу щонайменше 2 із 3.
+    # Позитивний результат — тільки за збігу мінімум двох перевірок.
     if votes < MAJORITY:
         raise MonitorError(
             "Незалежні перевірки не дали узгодженого результату. "
@@ -612,7 +694,7 @@ if __name__ == "__main__":
 
     except Exception as error:
         message = (
-            "⚠️ ПОМИЛКА ПЕРЕВІРКИ 7997\n"
+            f"⚠️ ПОМИЛКА ПЕРЕВІРКИ {NUMBER}\n"
             "Результат не підтверджено. Нуль не надсилався.\n"
             f"{type(error).__name__}: {str(error)[:2500]}"
         )
