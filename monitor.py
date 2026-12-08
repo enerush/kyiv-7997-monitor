@@ -144,12 +144,13 @@ def main():
             ))
 
             if found:
-                message = "газоловок\n" + "\n".join(found)
-            else:
-                message = "газоловок\nНомерів немає"
-
-            print("Результат:", message)
-            telegram(message)
+    message = (
+        "🚘 ПЕРЕВІРКА НОМЕРІВ\n\n"
+        f"✅ Знайдено {len(found)} номерів:\n\n"
+        + "\n".join(found)
+    )
+else:
+    message = "🚘 ПЕРЕВІРКА НОМЕРІВ\n\nℹ️ Номерів немає"
 
         finally:
             browser.close()
