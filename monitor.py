@@ -101,6 +101,7 @@ def main():
                 )
 
             center_select.select_option(label=all_centers)
+            page.wait_for_timeout(1000)
 
             # 3. Тип транспорту
             vehicle = page.locator(
@@ -110,7 +111,7 @@ def main():
 
             vehicle.check(timeout=30000)
 
-            # 4. Вводимо цифри 7997
+            # 4. Вводимо цифри 1125
             inputs = page.locator("input:visible")
             digit_indices = []
 
@@ -137,40 +138,58 @@ def main():
                 "Шукати", exact=True
             ).click(timeout=30000)
 
-            page.wait_for_timeout(6000)
+            # Чекаємо завантаження результатів
+            page.wait_for_timeout(10000)
 
-            # 6. Отримуємо результати
+            # 6. Отримуємо текст сторінки
             body = page.locator("body").inner_text()
 
+            # 7. ДІАГНОСТИКА
+            print("\n========== ДІАГНОСТИКА МВС ==========")
+            print("URL:", page.url)
+            print("TITLE:", page.title())
+            print("ШУКАЄМО:", NUMBER)
+
+            print("\n========== ТЕКСТ СТОРІНКИ ==========")
+            print(body[:15000])
+
+            # 8. Шукаємо номери у форматі AA 1125 AA
             pattern = re.compile(
-                r"\b[A-ZА-ЯІЇЄ]{2}\s*7997\s*"
-                r"[A-ZА-ЯІЇЄ]{2}\b",
+                r"\b[A-ZА-ЯІЇЄ]{2}\s*"
+                + re.escape(NUMBER)
+                + r"\s*[A-ZА-ЯІЇЄ]{2}\b",
                 re.I
             )
 
             found = sorted(set(pattern.findall(body)))
 
-            # 7. Формуємо повідомлення
+            print("\n========== ЗНАЙДЕНІ НОМЕРИ ==========")
+            print(found)
+            print("КІЛЬКІСТЬ:", len(found))
+            print("========== КІНЕЦЬ ДІАГНОСТИКИ ==========")
+
+            # 9. Формуємо повідомлення
             count = len(found)
 
             message = (
-                "🚗 ПЕРЕВІРКА НОМЕРІВ 7997\n\n"
-                f"🔢 Доступних номерів: {count}\n"
+                "🚗 ТЕСТ ПЕРЕВІРКИ НОМЕРІВ 1125\n\n"
+                "📍 Місто: Київ\n"
+                "🚘 Тип: легкові / вантажні\n\n"
+                f"🔢 Знайдено номерів: {count}\n"
             )
 
             if found:
                 message += "\nЗнайдені комбінації:\n"
                 message += "\n".join(found)
             else:
-                message += "\nНаразі доступних номерів немає."
+                message += (
+                    "\nУ тексті сторінки не знайдено "
+                    "номерів у очікуваному форматі."
+                )
 
-            message += (
-                "\n\nСайт МВС:\n" + URL
-            )
+            message += "\n\nСайт МВС:\n" + URL
 
-            # 8. Надсилаємо Telegram
             telegram(message)
-
             print(message)
 
         finally:
@@ -184,7 +203,7 @@ if __name__ == "__main__":
     except Exception as error:
         try:
             telegram(
-                "⚠️ ПОМИЛКА МОНІТОРИНГУ 7997:\n"
+                "⚠️ ПОМИЛКА МОНІТОРИНГУ 1125:\n"
                 + str(error)[:2500]
             )
         except Exception:
