@@ -8,7 +8,7 @@ import urllib.parse
 from playwright.sync_api import sync_playwright
 
 URL = "https://solutions.mvs.gov.ua/check-leisure-license-plates"
-NUMBER = "7997"
+NUMBER = "1125"
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
