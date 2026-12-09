@@ -4,7 +4,7 @@ name: Kyiv 7997 Monitor
 on:
   workflow_dispatch:
   schedule:
-    - cron: "13 6,12,18 * * *"
+    - cron: "*/30 * * * *"
 
 permissions:
   contents: read
@@ -39,4 +39,4 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PLATE_DIGITS: "1124"
+          PLATE_DIGITS: "7997"
