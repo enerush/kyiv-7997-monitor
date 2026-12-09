@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 
 URL = "https://solutions.mvs.gov.ua/check-leisure-license-plates"
-NUMBER = os.getenv("PLATE_DIGITS", "1124")
+NUMBER = os.getenv("PLATE_DIGITS", "7997")
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
